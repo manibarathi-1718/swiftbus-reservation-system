@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwiftBus — Bus Reservation System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SB</div>
+        <div>
+          <h1>SwiftBus Reservation</h1>
+          <p class="subtitle">Online Seat Booking, Fleet Management &amp; Instant Receipts</p>
+        </div>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-pill">
+          <span class="stat-label">Mode</span>
+          <strong id="storage-mode-badge">Browser Local</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Buses</span>
+          <strong id="stat-buses">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Bookings</span>
+          <strong id="stat-bookings">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Emails</span>
+          <strong id="stat-emails">0</strong>
+        </div>
+        <div id="session-pill" class="session-pill" hidden>
+          <span id="session-role-badge" class="badge badge-info">USER</span>
+          <strong id="session-username"></strong>
+          <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Logout</button>
+        </div>
+        <button id="reset-demo-btn" class="btn btn-ghost btn-sm" type="button">Reset Data</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- AUTH SCREEN (USER LOGIN / ADMIN LOGIN / REGISTER) -->
+  <section id="auth-screen" class="container auth-wrapper no-print">
+    <div class="card auth-card">
+      <div class="auth-header">
+        <h2>Sign in to SwiftBus</h2>
+        <p class="auth-subtitle">Choose User Login to book tickets or Admin Login to manage fleet &amp; all bookings.</p>
+      </div>
+
+      <div class="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+        <button class="auth-mode-btn active" data-auth-mode="user" type="button" role="tab" aria-selected="true">User Login</button>
+        <button class="auth-mode-btn" data-auth-mode="admin" type="button" role="tab" aria-selected="false">Admin Login</button>
+        <button class="auth-mode-btn" data-auth-mode="register" type="button" role="tab" aria-selected="false">Register User</button>
+      </div>
+
+      <!-- LOGIN FORM (USER OR ADMIN) -->
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="login-username" id="login-username-label">User Username</label>
+          <input id="login-username" type="text" placeholder="Enter username" autocomplete="username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter password" autocomplete="current-password" required />
+        </div>
+
+        <p id="login-error" class="form-error" hidden></p>
+
+        <button id="login-submit-btn" class="btn btn-primary btn-full" type="submit">Login as User</button>
+
+        <div class="demo-box">
+          <span id="demo-hint-text">Demo User: <strong>user</strong> / <strong>user123</strong></span>
+          <button id="fill-demo-btn" class="btn btn-outline btn-sm" type="button">Use Demo</button>
+        </div>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="register-form" novalidate hidden>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reg-username">Username</label>
+            <input id="reg-username" type="text" placeholder="e.g. john" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Password (min 4 chars)</label>
+            <input id="reg-password" type="password" placeholder="Choose password" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-fullname">Full Name</label>
+          <input id="reg-fullname" type="text" placeholder="e.g. John Doe" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reg-phone">Phone Number</label>
+            <input id="reg-phone" type="tel" placeholder="9876543210" required />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email Address</label>
+            <input id="reg-email" type="email" placeholder="john@example.com" required />
+          </div>
+        </div>
+
+        <p id="register-error" class="form-error" hidden></p>
+
+        <button class="btn btn-primary btn-full" type="submit">Create User Account</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- LOGGED-IN APP SHELL -->
+  <div id="app-shell" class="no-print" hidden>
+    <nav class="tab-nav" aria-label="Primary">
+      <div class="container tab-list" role="tablist">
+        <button class="tab-btn active" data-tab="book" role="tab" aria-selected="true">Book Ticket</button>
+        <button class="tab-btn" data-tab="seats" role="tab" aria-selected="false">Seats by Date</button>
+        <button class="tab-btn" data-tab="bookings" role="tab" aria-selected="false" id="bookings-tab-label">My Bookings</button>
+        <button class="tab-btn" data-tab="buses" role="tab" aria-selected="false" id="buses-tab-label">Buses</button>
+        <button class="tab-btn" data-tab="emails" role="tab" aria-selected="false">Confirmation Emails</button>
+      </div>
+    </nav>
+
+    <main class="container main-content">
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- BOOK TICKET TAB -->
+      <section id="tab-book" class="tab-panel active">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Search Route, Bus, Date &amp; Seat</h2>
+              <span id="book-availability-badge" class="badge badge-info">0 / 0 available</span>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="route-filter-from">Search From</label>
+                <input id="route-filter-from" type="search" placeholder="e.g. Chennai" />
+              </div>
+              <div class="form-group">
+                <label for="route-filter-to">Search To</label>
+                <input id="route-filter-to" type="search" placeholder="e.g. Bengaluru" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="book-bus">Select Bus &amp; Route</label>
+                <select id="book-bus"></select>
+              </div>
+              <div class="form-group">
+                <label for="book-date">Travel Date</label>
+                <input id="book-date" type="date" required />
+              </div>
+            </div>
+
+            <div id="book-bus-meta" class="meta-strip"></div>
+
+            <div class="seat-legend">
+              <span><i class="legend-box available"></i> Available</span>
+              <span><i class="legend-box selected"></i> Selected</span>
+              <span><i class="legend-box booked"></i> Booked</span>
+            </div>
+
+            <div class="coach-shell">
+              <div class="coach-front">Driver Cabin</div>
+              <div id="book-seat-map" class="seat-map" aria-label="Bus seat layout"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Passenger Details</h2>
+              <span id="selected-seat-pill" class="badge badge-neutral">No seat selected</span>
+            </div>
+
+            <form id="booking-form" novalidate>
+              <div class="form-group">
+                <label for="passenger-name">Passenger Name</label>
+                <input id="passenger-name" type="text" placeholder="e.g. Mani Kandan" required />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="passenger-age">Age</label>
+                  <input id="passenger-age" type="number" min="1" max="120" placeholder="25" required />
+                </div>
+                <div class="form-group">
+                  <label for="passenger-gender">Gender</label>
+                  <select id="passenger-gender" required>
+                    <option value="">Select...</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="passenger-phone">Phone Number</label>
+                  <input id="passenger-phone" type="tel" placeholder="9876543210" required />
+                </div>
+                <div class="form-group">
+                  <label for="passenger-email">Email Address</label>
+                  <input id="passenger-email" type="email" placeholder="name@example.com" required />
+                </div>
+              </div>
+
+              <div id="fare-summary-box" class="fare-box">
+                <span>Ticket Fare</span>
+                <strong id="book-fare-amount">Rs. 0</strong>
+              </div>
+
+              <p id="booking-form-error" class="form-error" hidden></p>
+
+              <button id="confirm-booking-btn" class="btn btn-primary btn-full" type="submit">Confirm Booking &amp; Send Email</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEATS BY DATE TAB -->
+      <section id="tab-seats" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h2>Check Available Seats by Date</h2>
+            <span id="check-availability-badge" class="badge badge-info">0 / 0 available</span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="check-bus">Select Bus</label>
+              <select id="check-bus"></select>
+            </div>
+            <div class="form-group">
+              <label for="check-date">Select Date</label>
+              <input id="check-date" type="date" />
+            </div>
+          </div>
+
+          <div id="check-bus-meta" class="meta-strip"></div>
+
+          <div class="seat-legend">
+            <span><i class="legend-box available"></i> Available (click to book)</span>
+            <span><i class="legend-box booked"></i> Booked</span>
+          </div>
+
+          <div class="coach-shell coach-shell-narrow">
+            <div class="coach-front">Driver Cabin</div>
+            <div id="check-seat-map" class="seat-map"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MANAGE & CANCEL TAB -->
+      <section id="tab-bookings" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h2 id="bookings-panel-heading">Manage &amp; Cancel Bookings</h2>
+          </div>
+
+          <div class="cancel-bar">
+            <form id="quick-cancel-form" class="inline-form" novalidate>
+              <input id="quick-cancel-id" type="text" placeholder="Enter Booking # (e.g. BK1001)" required />
+              <button class="btn btn-danger" type="submit">Cancel Ticket</button>
+            </form>
+            <input id="booking-search" class="search-input" type="search" placeholder="Filter by booking #, passenger, bus, or route..." />
+          </div>
+
+          <p id="cancel-form-error" class="form-error" hidden></p>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Booking #</th>
+                  <th>Date</th>
+                  <th>Bus / Route</th>
+                  <th>Seat &amp; Fare</th>
+                  <th>Passenger</th>
+                  <th>Contact</th>
+                  <th>Booked By</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bookings-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BUSES & ADD BUS TAB -->
+      <section id="tab-buses" class="tab-panel" hidden>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Fleet &amp; Routes</h2>
+            </div>
+            <div class="form-group">
+              <input id="fleet-route-search" type="search" placeholder="Search buses by From, To, or Driver..." />
+            </div>
+            <div id="buses-list" class="bus-card-list"></div>
+          </div>
+
+          <div id="admin-bus-panel" class="card">
+            <div class="card-header">
+              <h2>Add New Bus</h2>
+              <span class="badge badge-info">Admin Only</span>
+            </div>
+
+            <form id="add-bus-form" novalidate>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="new-bus-no">Bus Number</label>
+                  <input id="new-bus-no" type="number" min="1" placeholder="e.g. 4" required />
+                </div>
+                <div class="form-group">
+                  <label for="new-bus-capacity">Capacity (1-60)</label>
+                  <input id="new-bus-capacity" type="number" min="1" max="60" placeholder="e.g. 24" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="new-bus-ac">Bus Type</label>
+                  <select id="new-bus-ac">
+                    <option value="true">AC Coach</option>
+                    <option value="false">Non-AC Coach</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="new-bus-fare">Ticket Fare (Rs.)</label>
+                  <input id="new-bus-fare" type="number" min="1" placeholder="e.g. 750" value="750" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="new-bus-driver">Driver Name</label>
+                <input id="new-bus-driver" type="text" placeholder="e.g. Arun Vijay" required />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="new-bus-from">From</label>
+                  <input id="new-bus-from" type="text" placeholder="e.g. Madurai" required />
+                </div>
+                <div class="form-group">
+                  <label for="new-bus-to">To</label>
+                  <input id="new-bus-to" type="text" placeholder="e.g. Bengaluru" required />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="new-bus-duration">Duration</label>
+                <input id="new-bus-duration" type="text" placeholder="e.g. 7h 45m" required />
+              </div>
+
+              <p id="bus-form-error" class="form-error" hidden></p>
+
+              <button class="btn btn-primary btn-full" type="submit">Add Bus to Fleet</button>
+            </form>
+
+            <div class="registered-users-box">
+              <h3>Registered Accounts</h3>
+              <div id="admin-users-list" class="users-mini-list"></div>
+            </div>
+          </div>
+
+          <div id="user-bus-notice" class="card" hidden>
+            <div class="card-header">
+              <h2>Fleet Management</h2>
+              <span class="badge badge-neutral">Admin Access</span>
+            </div>
+            <p class="empty-state">Adding new buses and viewing all registered accounts is restricted to Administrators. Log in via <strong>Admin Login</strong> to manage the fleet.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- EMAILS TAB -->
+      <section id="tab-emails" class="tab-panel" hidden>
+        <div class="card">
+          <div class="card-header">
+            <h2 id="emails-panel-heading">Confirmation &amp; Cancellation Emails</h2>
+          </div>
+          <div id="emails-list" class="email-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- EMAIL RECEIPT MODAL -->
+  <div id="email-modal" class="modal-backdrop no-print" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-subject">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-success">Confirmation Email Sent</span>
+          <h3 id="modal-subject"></h3>
+        </div>
+        <div class="modal-actions">
+          <button id="modal-print-btn" class="btn btn-outline btn-sm" type="button" hidden>Print Ticket</button>
+          <button id="close-modal-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Close">Close</button>
+        </div>
+      </div>
+      <p id="modal-recipient" class="modal-recipient"></p>
+      <pre id="modal-body" class="email-preview-body"></pre>
+    </div>
+  </div>
+
+  <!-- PRINTABLE TICKET SHEET (VISIBLE ON PRINT) -->
+  <section id="print-ticket-sheet" class="print-ticket-sheet" aria-hidden="true"></section>
+
+  <script src="app.js"></script>
+</body>
+</html>

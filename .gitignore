@@ -1,0 +1,16 @@
+# Compiled Java files & JARs
+*.class
+*.jar
+
+# Sensitive database credentials
+db.properties
+
+# Local runtime storage & email logs
+data/
+
+# IDE / OS / tool folders
+.vscode/
+.idea/
+.github/
+.DS_Store
+Thumbs.db
